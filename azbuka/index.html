@@ -26,7 +26,6 @@ const prizes=[[10,5],[20,1],[15,-1],[10,2],[5,0],[100,-1]];
 const category=i=>i<0?'Весь заказ':categories[i],money=x=>x.toLocaleString('ru-RU',{maximumFractionDigits:2})+' ₽';
 const key='azbuka-wheel-v1';let state={cart:Array(6).fill(0)},busy=false,page='home',current=0,card='alfa';
 try{Object.assign(state,JSON.parse(localStorage.getItem(key))||{})}catch{}
-card=state.paymentMethod==='other'?'other':'alfa';
 function save(){try{localStorage.setItem(key,JSON.stringify(state))}catch{}}
 function week(){const d=new Date(Date.now()+10800000);d.setUTCHours(0,0,0,0);d.setUTCDate(d.getUTCDate()-(d.getUTCDay()+6)%7);return d.toISOString().slice(0,10)}
 function winner(){return state.week===week()?prizes[state.pick]:null}
@@ -47,27 +46,7 @@ function rewardNote(i){
   const detail=i===undefined?(card==='alfa'?'При оплате Альфа-Картой':'Для начисления выберите Альфа-Карту'):(itemReward(i)?'За 1 шт. вернётся '+money(itemReward(i))+' при оплате Альфа-Картой':'Этот товар не входит в выигравшую категорию. Кэшбэк за него — 0 ₽.');
   return '<div class="reward-note"><b>Ваш кэшбэк · '+w[0]+'% '+scope+'</b><br>'+detail+'</div>';
 }
-const goButton=(label,action)=>button(label,action,'btn cta');
-const secondButton=(label,action)=>button(label,action,'pill cta');
-const decline=()=>button('Эти варианты не подходят','cardUnavailable','link');
-const demoBanks=['Т-Банк','СберБанк','ВТБ'];
-const demoCards=['4242','7810'];
-let bankIndex=demoBanks[state.bankIndex]?state.bankIndex:0;
-let existingIndex=demoCards[state.existingIndex]?state.existingIndex:0;
-const cardScreens={
-  addAlfa:()=>['Как добавить Альфа-Карту?',goButton('Выпустить карту новому клиенту','issuePhone')+secondButton('Добавить действующую карту','existingCard')+decline(),'cart'],
-  issuePhone:()=>['Подтвердите номер телефона','<p>Тестовый номер для заявки</p><p><b>+7 (900) 000-00-00</b></p>'+goButton('Продолжить с тестовым номером','issueForm')+decline(),'addAlfa'],
-  issueForm:()=>['Заявка на цифровую карту','<p>Проверьте тестовые данные перед выпуском.</p><div class="line">Имя клиента<b>Алексей Тестовый</b></div><div class="line">Дата рождения<b>01.01.1990</b></div><p>Заявка и её подтверждение моделируются в демо.</p>'+goButton('Подтвердить заявку','issueCode')+decline(),'issuePhone'],
-  issueCode:()=>['Подтверждение заявки','<p>Для подтверждения используйте демо-код <b>123456</b>.</p><label for="issue-code">Демо-код</label> <input id="issue-code" inputmode="numeric" maxlength="6" autocomplete="off" size="8"><p id="code-error" role="status"></p>'+goButton('Подтвердить выпуск','verifyIssue')+decline(),'issueForm'],
-  issuedCard:()=>['Цифровая Альфа-Карта выпущена','<p>Демокарта •• 0001. Пополните её на сумму заказа и вернитесь к оплате.</p>'+goButton('Пополнить карту','fundCard')+decline(),'addAlfa'],
-  fundCard:()=>['Пополнение карты','<p>Сумма пополнения — <b>'+money(total())+'</b></p><label for="source-bank">Банк списания</label> <select id="source-bank">'+demoBanks.map((b,i)=>'<option value="'+i+'"'+(i===bankIndex?' selected':'')+'>'+b+'</option>').join('')+'</select>'+goButton('Запросить перевод','fundRequest')+decline(),'issuedCard'],
-  fundRequest:()=>['Подтвердите демоперевод','<p>'+demoBanks[bankIndex]+' → Альфа-Карта •• 0001</p><p>Сумма — <b>'+money(total())+'</b></p>'+goButton('Подтвердить перевод','cardReady')+decline(),'fundCard'],
-  cardReady:()=>['Карта готова к покупкам','<p>Демопополнение на '+money(total())+' выполнено.</p>'+goButton('Выбрать карту и вернуться в корзину','useIssued'),'addAlfa'],
-  existingCard:()=>['Выберите действующую Альфа-Карту','<p>Доступные карты демонстрационного клиента</p><label for="existing-card">Карта</label> <select id="existing-card">'+demoCards.map((n,i)=>'<option value="'+i+'"'+(i===existingIndex?' selected':'')+'>Альфа-Карта •• '+n+'</option>').join('')+'</select>'+goButton('Продолжить','linkCard')+decline(),'addAlfa'],
-  linkCard:()=>['Подтвердите добавление','<p>Альфа-Карта •• '+demoCards[existingIndex]+' будет выбрана для оплаты заказа в Азбуке вкуса.</p>'+goButton('Добавить и выбрать','useExisting')+decline(),'existingCard'],
-  cardUnavailable:()=>['Оплатить Альфа-Картой сейчас невозможно.','<p>Выберите другой способ оплаты</p>'+goButton('Выбрать другой способ оплаты','useOther'),'addAlfa']
-};
-const routes=new Set([...Object.keys(cardScreens),'home','catalog','cart','offer','wheel','result','myCashback','receipt']);
+const routes=new Set(['home','catalog','cart','addAlfa','offer','wheel','result','myCashback','receipt']);
 function openAddress(){
   const route=location.hash.slice(1);
   if(/^product-[0-5]$/.test(route)){current=Number(route.slice(-1));render('product',false)}
@@ -88,11 +67,8 @@ if(page==='offer')app.innerHTML=frame('<div class="eyebrow">Акция до 31 �
 if(page==='wheel'){app.innerHTML=frame('<div class="eyebrow">Барабан кэшбэка</div><h2>Нажмите на кнопку, и суперкэшбэк ваш!</h2><div class="reel" aria-hidden="true"><div class="strip"></div><i class="pointer"></i></div>'+button('Крутить','spin','btn cta'),'offer');const strip=app.querySelector('.strip');strip.innerHTML=Array.from({length:48},(_,i)=>'<div class="row">'+logo+'<b>'+prizes[i%6][0]+'%</b>'+category(prizes[i%6][1])+'</div>').join('');strip.style.transform='translateY(-400px)';strip.children[8].classList.add('active')}
 if(page==='result'||page==='myCashback'){if(!w)return render('offer');app.innerHTML=frame('<div class="win" style="--win-photo:url('+({'-1':'produce-banner',0:'fruit-banner',1:'prize-cheese',2:'prize-bakery',5:'prize-wine'})[w[1]]+'.jpg)"><strong>'+w[0]+'%</strong><h2>Азбука вкуса</h2><p>Кэшбэк '+(w[1]<0?'на весь онлайн-заказ':'на категорию «'+category(w[1])+'»')+'</p>'+logo+'</div><details><summary>Подробные условия</summary><p>Оплатите онлайн-заказ Альфа-Картой. Процент действует до конца недели. В демо для заказа действует результат последнего вращения.</p></details>'+button(page==='myCashback'?'Собрать заказ':'Забрать кэшбэк и собрать заказ','catalog','btn cta'))}
 if(page==='product')app.innerHTML=frame('<div class="eyebrow">'+categories[current]+'</div><h2>'+icons[current]+' '+goods[current]+'</h2><p>'+money(price[current])+'</p>'+rewardNote(current)+(state.cart[current]?'<p role="status">В корзине: '+state.cart[current]+' шт.</p>':'')+button(state.cart[current]?'Добавить ещё одну штуку':'Добавить в корзину','add','btn cta')+(count?button('Перейти в корзину','cart','pill cta'):'')+button('Продолжить покупки','catalog','link'),'catalog');
-if(cardScreens[page]){
-  const [title,body,back]=cardScreens[page]();
-  app.innerHTML=frame('<div class="eyebrow">Альфа-Карта · Демо</div><h2>'+title+'</h2>'+body,back);
-}
-if(page==='cart')app.innerHTML=frame('<h2>Корзина</h2>'+rewardNote()+(count?state.cart.map((n,i)=>n?'<div class="line"><div>'+goods[i]+'<br><b>'+money(n*price[i])+'</b>'+(w?'<br><small>Кэшбэк за товар: '+money(card==='alfa'?itemReward(i,n):0)+'</small>':'')+'</div><div class="qty">'+button('−','minus'+i,'')+n+button('+','plus'+i,'')+'</div></div>':'').join('')+'<div class="line"><label for="card">Способ оплаты</label><select id="card"><option value="alfa">Альфа-Карта'+(state.demoCardAdded?' •• '+(['0001','7810'].includes(state.demoCardEnd)?state.demoCardEnd:'4242'):'')+'</option><option value="other">Другая карта</option><option value="addAlfa">Добавить Альфа-Карту</option></select></div><div class="line">Сумма заказа<b>'+money(total())+'</b></div><div class="line">Кэшбэк<b>'+money(cashback())+'</b></div>'+button('Оплатить демозаказ','pay','btn cta')+button('Продолжить покупки','catalog','link'):'<p>Корзина пока пуста.</p>'+button('В каталог','catalog')));
+if(page==='addAlfa')app.innerHTML=frame('<h2>Добавить Альфа-Карту</h2><p>Демонстрационная Альфа-Карта •• 4242</p>'+button('Добавить и выбрать','confirmAlfa','btn cta'),'cart');
+if(page==='cart')app.innerHTML=frame('<h2>Корзина</h2>'+rewardNote()+(count?state.cart.map((n,i)=>n?'<div class="line"><div>'+goods[i]+'<br><b>'+money(n*price[i])+'</b>'+(w?'<br><small>Кэшбэк за товар: '+money(card==='alfa'?itemReward(i,n):0)+'</small>':'')+'</div><div class="qty">'+button('−','minus'+i,'')+n+button('+','plus'+i,'')+'</div></div>':'').join('')+'<div class="line"><label for="card">Способ оплаты</label><select id="card"><option value="alfa">Альфа-Карта'+(state.demoCardAdded?' •• 4242':'')+'</option><option value="other">Другая карта</option><option value="addAlfa">Добавить Альфа-Карту</option></select></div><div class="line">Сумма заказа<b>'+money(total())+'</b></div><div class="line">Кэшбэк<b>'+money(cashback())+'</b></div>'+button('Оплатить демозаказ','pay','btn cta')+button('Продолжить покупки','catalog','link'):'<p>Корзина пока пуста.</p>'+button('В каталог','catalog')));
 if(page==='receipt')app.innerHTML=frame('<div class="eyebrow">Демозаказ оплачен</div><h2>Ваш кэшбэк — '+money(state.receipt.reward)+'</h2><p>Сумма покупки '+money(state.receipt.total)+'</p>'+button('На главную','home','btn cta'));
 if(document.querySelector('#card'))document.querySelector('#card').value=card;
 }
@@ -103,21 +79,11 @@ document.querySelector('#restart').addEventListener('click',()=>{
   state={cart:Array(6).fill(0)};
   card='alfa';
   current=0;
-  bankIndex=0;
-  existingIndex=0;
   save();
   render('home');
   window.scrollTo(0,0);
 });
 async function spin(){if(busy)return;busy=true;app.querySelectorAll('button').forEach(b=>b.disabled=true);const pick=Math.floor(Math.random()*prizes.length),index=36+pick;state.week=week();state.pick=pick;save();const strip=app.querySelector('.strip'),reduce=matchMedia('(prefers-reduced-motion: reduce)').matches;strip.children[8].classList.remove('active');const version=++spinVersion;strip.getBoundingClientRect();strip.style.transition=reduce?'none':'transform 2.6s cubic-bezier(.15,.7,.15,1)';strip.style.transform='translateY(-'+index*50+'px)';await new Promise(r=>setTimeout(r,reduce?0:2600));if(version!==spinVersion)return;strip.children[index].classList.add('active');await new Promise(r=>setTimeout(r,reduce?10:550));if(version!==spinVersion)return;busy=false;render('result')}
-app.addEventListener('click',e=>{const a=e.target.closest('[data-act]')?.dataset.act;if(!a||busy)return;if(a==='catalog'){render('catalog');window.scrollTo(0,0);return}if(a==='again'){render('wheel');window.scrollTo(0,0);return}if(a==='spin')return spin();if(a.startsWith('cat')&&/^cat\d$/.test(a)){current=Number(a.slice(3));return render('product')}if(a==='add'){state.cart[current]++;save();return render('product')}if(/^(plus|minus)\d$/.test(a)){state.cart[Number(a.slice(-1))]+=a.startsWith('plus')?1:-1;save();return render('cart')}if(a==='verifyIssue'){
-  if(document.querySelector('#issue-code').value!=='123456'){document.querySelector('#code-error').textContent='Введите демо-код 123456';return}
-  render('issuedCard');window.scrollTo(0,0);return;
-}
-if(['useExisting','useIssued','useOther'].includes(a)){
-  if(a!=='useOther'){state.demoCardAdded=true;state.demoCardEnd=a==='useIssued'?'0001':demoCards[existingIndex]}
-  card=a==='useOther'?'other':'alfa';state.paymentMethod=card;save();render('cart');
-  document.querySelector('#card')?.focus();return;
-}if(a==='pay'){state.receipt={total:total(),reward:cashback()};state.cart.fill(0);save();return render('receipt')}render(a);window.scrollTo(0,0)});
-app.addEventListener('change',e=>{if(e.target.id==='source-bank'){state.bankIndex=bankIndex=e.target.selectedIndex;save()}if(e.target.id==='existing-card'){state.existingIndex=existingIndex=e.target.selectedIndex;save()}if(e.target.id==='card'){if(e.target.value==='addAlfa'){render('addAlfa');window.scrollTo(0,0);return}card=e.target.value;state.paymentMethod=card;save();render('cart')}});window.addEventListener('storage',e=>{if(e.key===key&&e.newValue){state=JSON.parse(e.newValue);card=state.paymentMethod==='other'?'other':'alfa';if(!busy)render(page==='receipt'&&!state.receipt?'home':page)}});window.addEventListener('popstate',()=>{spinVersion++;busy=false;openAddress()});openAddress();
+app.addEventListener('click',e=>{const a=e.target.closest('[data-act]')?.dataset.act;if(!a||busy)return;if(a==='catalog'){render('catalog');window.scrollTo(0,0);return}if(a==='again'){render('wheel');window.scrollTo(0,0);return}if(a==='spin')return spin();if(a.startsWith('cat')&&/^cat\d$/.test(a)){current=Number(a.slice(3));return render('product')}if(a==='add'){state.cart[current]++;save();return render('product')}if(/^(plus|minus)\d$/.test(a)){state.cart[Number(a.slice(-1))]+=a.startsWith('plus')?1:-1;save();return render('cart')}if(a==='confirmAlfa'){state.demoCardAdded=true;card='alfa';save();render('cart');return}if(a==='pay'){state.receipt={total:total(),reward:cashback()};state.cart.fill(0);save();return render('receipt')}render(a);window.scrollTo(0,0)});
+app.addEventListener('change',e=>{if(e.target.id==='card'){if(e.target.value==='addAlfa'){render('addAlfa');window.scrollTo(0,0);return}card=e.target.value;render('cart')}});window.addEventListener('storage',e=>{if(e.key===key&&e.newValue){state=JSON.parse(e.newValue);if(!busy)render(page==='receipt'&&!state.receipt?'home':page)}});window.addEventListener('popstate',()=>{spinVersion++;busy=false;openAddress()});openAddress();
 </script></body></html>
